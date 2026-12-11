@@ -4,6 +4,8 @@ on:
     push:
         tags:
             - '*'
+    # Lets you release from the Actions tab: uses the version in manifest.json.
+    workflow_dispatch:
 
 jobs:
     build:
@@ -42,8 +44,13 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  tag="${GITHUB_REF#refs/tags/}"
+                  if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+                    tag="$(node -p "require('./manifest.json').version")"
+                  else
+                    tag="${GITHUB_REF#refs/tags/}"
+                  fi
 
                   gh release create "$tag" \
+                    --target="$GITHUB_SHA" \
                     --title="$tag" \
                     main.js manifest.json ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}
