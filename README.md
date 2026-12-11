@@ -9,6 +9,19 @@ An Obsidian plugin that lists every `==highlighted==` passage in the active note
 
 The panel lives as a tab in the right sidebar, with a highlighter icon, next to Outline. Click that icon to show it, or run the command **Highlights Panel: Show highlights**. Drag the tab anywhere in the sidebar, like Outline.
 
+## Install
+
+The plugin is not in the community directory, so install it with [BRAT](https://community.obsidian.md/plugins/obsidian42-brat), which also keeps it up to date:
+
+1. In Obsidian, open **Settings → Community plugins → Browse**, install **BRAT** and enable it.
+2. Open the command palette and run **BRAT: Add a beta plugin for testing**.
+3. Enter `ivanbachev/obsidian-highlights-panel` and select **Add plugin**.
+4. Enable **Highlights Panel** under **Settings → Community plugins**.
+
+To update, run **BRAT: Check for updates to all beta plugins**.
+
+Or install by hand: download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/ivanbachev/obsidian-highlights-panel/releases/latest) into `<your vault>/.obsidian/plugins/highlights-panel/`, then enable the plugin.
+
 ## Development
 
 ```bash
