@@ -30,6 +30,8 @@ export default class HighlightsPlugin extends Plugin {
 				),
 		);
 
+		this.addRibbonIcon('highlighter', 'Show highlights', () => void this.showView());
+
 		this.addCommand({
 			id: 'show-highlights',
 			name: 'Show highlights',
@@ -56,6 +58,11 @@ export default class HighlightsPlugin extends Plugin {
 		);
 
 		workspace.onLayoutReady(() => void this.refresh());
+	}
+
+	/** Called once when the user turns the plugin on: show the panel right away. */
+	onUserEnable(): void {
+		this.app.workspace.onLayoutReady(() => void this.showView());
 	}
 
 	onunload(): void {

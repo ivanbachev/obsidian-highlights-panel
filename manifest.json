@@ -1,7 +1,7 @@
 {
 	"id": "highlights-panel",
 	"name": "Highlights Panel",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"minAppVersion": "1.7.2",
 	"description": "Lists the highlights in the active note in a sidebar panel, like the Outline view does for headings.",
 	"author": "Ivan Bachev",

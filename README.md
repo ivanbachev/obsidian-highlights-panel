@@ -7,7 +7,7 @@ An Obsidian plugin that lists every `==highlighted==` passage in the active note
 - Click a highlight to jump to it (Ctrl/Cmd-click opens the note in a new tab). Works in Editing and Reading view.
 - Ignores `==` inside frontmatter, code blocks, inline code, `%%comments%%` and math.
 
-Open it with the command **Highlights Panel: Show highlights**. Drag the tab anywhere in the sidebar, like Outline.
+The panel opens by itself the first time you enable the plugin. After that, open it with the highlighter icon in the left ribbon or the command **Highlights Panel: Show highlights**. Drag the tab anywhere in the sidebar, like Outline.
 
 ## Development
 
