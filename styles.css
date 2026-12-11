@@ -1,8 +1,7 @@
-/*
-
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
-
-If your plugin does not need CSS, delete this file.
-
-*/
+/* The rows reuse Obsidian's tree-item classes, so they already look like
+   the Outline view. These rules only keep long highlights to one line. */
+.highlights-view .highlights-item .tree-item-inner {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

@@ -1,134 +1,139 @@
+import { EditorView, ViewUpdate } from '@codemirror/view';
 import {
-	Editor,
+	debounce,
+	editorInfoField,
 	MarkdownView,
-	MarkdownFileInfo,
-	Modal,
-	Notice,
 	Plugin,
+	TAbstractFile,
+	TFile,
 } from 'obsidian';
-import {
-	DEFAULT_SETTINGS,
-	MyPluginSettings,
-	SampleSettingTab,
-} from './settings';
+import { openHighlight } from './navigate';
+import { extractHighlights } from './parser';
+import { HighlightsView, VIEW_TYPE_HIGHLIGHTS } from './view';
 
-// Remember to rename these classes and interfaces!
+/** Lists the ==highlights== of the active note in a sidebar view. */
+export default class HighlightsPlugin extends Plugin {
+	/** The note the panel shows; kept while a non-note leaf is focused. */
+	private file: TFile | null = null;
+	private refreshId = 0;
+	private readonly refreshSoon = debounce(() => void this.refresh(), 300, true);
 
-/**
- * The plugin's entry point. Obsidian creates one instance of this class
- * when the plugin is enabled and calls {@link MyPlugin.onload}.
- */
-export default class MyPlugin extends Plugin {
-	/** The current settings, loaded in {@link MyPlugin.onload}. */
-	settings!: MyPluginSettings;
-
-	/**
-	 * Called when the plugin is enabled. Register commands, views and
-	 * event handlers here, so Obsidian can remove them when the plugin
-	 * is disabled.
-	 */
-	async onload() {
-		await this.loadSettings();
-
-		// This creates an icon in the left ribbon.
-		this.addRibbonIcon('dice', 'Sample', (_evt: MouseEvent) => {
-			// Called when the user clicks the icon.
-			new Notice('This is a notice!');
-		});
-
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		const statusBarItemEl = this.addStatusBarItem();
-		statusBarItemEl.setText('Status bar text');
-
-		// This adds a simple command that can be triggered anywhere
-		this.addCommand({
-			id: 'open-modal-simple',
-			name: 'Open modal (simple)',
-			callback: () => {
-				new SampleModal(this.app).open();
-			},
-		});
-		// This adds an editor command that can perform some operation on the current editor instance
-		this.addCommand({
-			id: 'replace-selected',
-			name: 'Replace selected content',
-			editorCallback: (
-				editor: Editor,
-				_ctx: MarkdownView | MarkdownFileInfo,
-			) => {
-				editor.replaceSelection('Sample editor command');
-			},
-		});
-		// This adds a complex command that can check whether the current state of the app allows execution of the command
-		this.addCommand({
-			id: 'open-modal-complex',
-			name: 'Open modal (complex)',
-			checkCallback: (checking: boolean) => {
-				// Conditions to check
-				const markdownView =
-					this.app.workspace.getActiveViewOfType(MarkdownView);
-				if (markdownView) {
-					// If checking is true, we're simply "checking" if the command can be run.
-					// If checking is false, then we want to actually perform the operation.
-					if (!checking) {
-						new SampleModal(this.app).open();
-					}
-
-					// This command will only show up in Command Palette when the check function returns true
-					return true;
-				}
-				return false;
-			},
-		});
-
-		// This adds a settings tab so the user can configure various aspects of the plugin
-		this.addSettingTab(new SampleSettingTab(this.app, this));
-
-		// If the plugin hooks up any global DOM events (on parts of the app that doesn't belong to this plugin)
-		// Using this function will automatically remove the event listener when this plugin is disabled.
-		this.registerDomEvent(activeDocument, 'click', (_evt: MouseEvent) => {
-			new Notice('Click');
-		});
-
-		// When registering intervals, this function will automatically clear the interval when the plugin is disabled.
-		this.registerInterval(
-			window.setInterval(() => console.log('setInterval'), 5 * 60 * 1000),
+	async onload(): Promise<void> {
+		this.registerView(
+			VIEW_TYPE_HIGHLIGHTS,
+			(leaf) =>
+				new HighlightsView(
+					leaf,
+					(file, highlight, index, newTab) =>
+						void openHighlight(this.app, file, highlight, index, newTab),
+					() => void this.refresh(),
+				),
 		);
-	}
 
-	/**
-	 * Called when the plugin is disabled. Anything registered with the
-	 * `register*` helpers is cleaned up automatically.
-	 */
-	onunload() {}
+		this.addCommand({
+			id: 'show-highlights',
+			name: 'Show highlights',
+			callback: () => void this.showView(),
+		});
 
-	/**
-	 * Loads the saved settings, filling in a default for every value that
-	 * has not been saved yet.
-	 */
-	async loadSettings() {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<MyPluginSettings>,
+		const { workspace, metadataCache, vault } = this.app;
+		this.registerEvent(workspace.on('active-leaf-change', () => void this.refresh()));
+		this.registerEvent(workspace.on('file-open', () => void this.refresh()));
+		this.registerEvent(workspace.on('editor-change', () => this.refreshSoon()));
+		this.registerEvent(
+			metadataCache.on('changed', (file) => {
+				if (file === this.file) this.refreshSoon();
+			}),
 		);
+		this.registerEvent(vault.on('rename', (file) => this.onFileGone(file, false)));
+		this.registerEvent(vault.on('delete', (file) => this.onFileGone(file, true)));
+
+		// Cursor moves fire no workspace event, so listen in the editor itself.
+		this.registerEditorExtension(
+			EditorView.updateListener.of((update: ViewUpdate) => {
+				if (update.selectionSet || update.focusChanged) this.onCursor(update);
+			}),
+		);
+
+		workspace.onLayoutReady(() => void this.refresh());
 	}
 
-	/** Saves the current settings to the plugin's `data.json`. */
-	async saveSettings() {
-		await this.saveData(this.settings);
-	}
-}
-
-/** A modal that shows a short message, opened by the sample commands. */
-class SampleModal extends Modal {
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.setText('Woah!');
+	onunload(): void {
+		this.refreshSoon.cancel();
 	}
 
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
+	/** Opens the panel in the right sidebar, or reveals it if already open. */
+	private async showView(): Promise<void> {
+		const { workspace } = this.app;
+		const existing = workspace.getLeavesOfType(VIEW_TYPE_HIGHLIGHTS)[0];
+		if (existing) {
+			await workspace.revealLeaf(existing);
+			return;
+		}
+		await workspace.ensureSideLeaf(VIEW_TYPE_HIGHLIGHTS, 'right', { reveal: true });
+	}
+
+	private views(): HighlightsView[] {
+		return this.app.workspace
+			.getLeavesOfType(VIEW_TYPE_HIGHLIGHTS)
+			.map((leaf) => leaf.view)
+			.filter((view): view is HighlightsView => view instanceof HighlightsView);
+	}
+
+	/** Re-reads the active note and updates every open panel. */
+	private async refresh(): Promise<void> {
+		const views = this.views();
+		if (views.length === 0) return;
+
+		const markdown = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (markdown?.file) {
+			this.file = markdown.file;
+		} else if (this.file && !this.app.vault.getFileByPath(this.file.path)) {
+			this.file = null;
+		}
+
+		const id = ++this.refreshId;
+		const file = this.file;
+		let text = '';
+		if (file) {
+			const editorView = this.findOpenView(file);
+			text =
+				editorView && editorView.getMode() === 'source'
+					? editorView.editor.getValue()
+					: await this.app.vault.cachedRead(file);
+		}
+		if (id !== this.refreshId) return; // A newer refresh started meanwhile.
+
+		const highlights = file ? extractHighlights(text) : [];
+		for (const view of views) view.setHighlights(file, highlights);
+
+		const editorView = file ? this.findOpenView(file) : null;
+		if (editorView && editorView.getMode() === 'source') {
+			const editor = editorView.editor;
+			const offset = editor.posToOffset(editor.getCursor());
+			for (const view of views) view.setCursor(file, offset);
+		}
+	}
+
+	private onCursor(update: ViewUpdate): void {
+		const file = update.state.field(editorInfoField, false)?.file ?? null;
+		if (!file || file !== this.file) return;
+		const offset = update.state.selection.main.head;
+		for (const view of this.views()) view.setCursor(file, offset);
+	}
+
+	private onFileGone(file: TAbstractFile, deleted: boolean): void {
+		if (file !== this.file) return;
+		if (deleted) this.file = null;
+		void this.refresh();
+	}
+
+	private findOpenView(file: TFile): MarkdownView | null {
+		const active = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (active?.file === file) return active;
+		for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+			if (leaf.view instanceof MarkdownView && leaf.view.file === file) return leaf.view;
+		}
+		return null;
 	}
 }

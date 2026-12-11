@@ -1,11 +1,9 @@
 {
-	"id": "sample-plugin",
-	"name": "Sample Plugin",
-	"version": "1.0.0",
-	"minAppVersion": "1.0.0",
-	"description": "Demonstrates some of the capabilities of the Obsidian API.",
-	"author": "Obsidian",
-	"authorUrl": "https://obsidian.md",
-	"fundingUrl": "https://obsidian.md/pricing",
+	"id": "highlights-panel",
+	"name": "Highlights Panel",
+	"version": "0.1.0",
+	"minAppVersion": "1.7.2",
+	"description": "Lists the highlights in the active note in a sidebar panel, like the Outline view does for headings.",
+	"author": "Ivan Bachev",
 	"isDesktopOnly": false
 }
