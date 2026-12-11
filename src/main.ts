@@ -30,8 +30,6 @@ export default class HighlightsPlugin extends Plugin {
 				),
 		);
 
-		this.addRibbonIcon('highlighter', 'Show highlights', () => void this.showView());
-
 		this.addCommand({
 			id: 'show-highlights',
 			name: 'Show highlights',
@@ -57,12 +55,28 @@ export default class HighlightsPlugin extends Plugin {
 			}),
 		);
 
-		workspace.onLayoutReady(() => void this.refresh());
+		workspace.onLayoutReady(async () => {
+			await this.ensurePanel();
+			await this.refresh();
+		});
 	}
 
 	/** Called once when the user turns the plugin on: show the panel right away. */
 	onUserEnable(): void {
 		this.app.workspace.onLayoutReady(() => void this.showView());
+	}
+
+	/**
+	 * Makes sure the panel has a tab in the right sidebar, like Outline,
+	 * without switching away from the tab that is showing there now.
+	 */
+	private async ensurePanel(): Promise<void> {
+		const { workspace } = this.app;
+		if (workspace.getLeavesOfType(VIEW_TYPE_HIGHLIGHTS).length > 0) return;
+		await workspace.ensureSideLeaf(VIEW_TYPE_HIGHLIGHTS, 'right', {
+			active: false,
+			reveal: false,
+		});
 	}
 
 	onunload(): void {
