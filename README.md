@@ -22,6 +22,12 @@ To update, run **BRAT: Check for updates to all beta plugins**.
 
 Or install by hand: download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/ivanbachev/obsidian-highlights-panel/releases/latest) into `<your vault>/.obsidian/plugins/highlights-panel/`, then enable the plugin.
 
+Each release's `main.js` and `styles.css` carry a build provenance attestation. To check that a file you downloaded was built by this repository's release workflow, run this with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify main.js -R ivanbachev/obsidian-highlights-panel
+```
+
 ## Development
 
 ```bash

@@ -16,6 +16,12 @@ const BLANK = /^[ \t]*(?:>[ \t]*)*$/;
 const BLOCK_START = /^[ \t]*(?:[-*+][ \t]|\d+[.)][ \t]|#{1,6}[ \t]|>)/;
 const HEADING = /^[ \t]*#{1,6}[ \t]/;
 const INLINE_MATH = /^\$(?=\S)[^$\n]*?\S\$(?!\d)/;
+/**
+ * Most characters of a highlight that are turned into panel text. The row
+ * shows one line, and the cap keeps a huge crafted highlight from freezing
+ * Obsidian while the Markdown is stripped.
+ */
+export const MAX_HIGHLIGHT_CHARS = 500;
 
 /**
  * Finds every `==highlight==` in a Markdown note, in document order.
@@ -80,7 +86,9 @@ export function extractHighlights(text: string): Highlight[] {
 			if (open === null) {
 				open = i;
 			} else {
-				const plain = toPlainText(text.slice(open + 2, i));
+				const end = Math.min(i, open + 2 + MAX_HIGHLIGHT_CHARS);
+				let plain = toPlainText(text.slice(open + 2, end));
+				if (plain && end < i) plain += '…';
 				if (plain) found.push({ text: plain, from: open, to: i + 2 });
 				open = null;
 			}
@@ -93,12 +101,16 @@ export function extractHighlights(text: string): Highlight[] {
 	return withLineNumbers(text, found);
 }
 
-/** Turns the Markdown inside a highlight into the text shown in the panel. */
+/**
+ * Turns the Markdown inside a highlight into the text shown in the panel.
+ * Callers should pass at most `MAX_HIGHLIGHT_CHARS` characters: some of
+ * these patterns take time that grows with the square of the input.
+ */
 export function toPlainText(markdown: string): string {
 	return markdown
-		.replace(/!?\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2')
-		.replace(/!?\[\[([^\]]*)\]\]/g, '$1')
-		.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+		.replace(/!?\[\[([^\]|\n]*)\|([^\]\n]*)\]\]/g, '$2')
+		.replace(/!?\[\[([^\]\n]*)\]\]/g, '$1')
+		.replace(/!?\[([^\]]*)\]\([^)\n]*\)/g, '$1')
 		.replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
 		.replace(/(^|[^\w*])[*_](\S(?:.*?\S)?)[*_](?![\w*])/g, '$1$2')
 		.replace(/`+/g, '')
