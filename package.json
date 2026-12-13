@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-highlights-panel",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"description": "Obsidian plugin: lists the highlights in the active note in a sidebar panel",
 	"main": "main.js",
 	"type": "module",
