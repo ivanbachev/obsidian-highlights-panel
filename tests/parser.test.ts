@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractHighlights, toPlainText } from '../src/parser';
+import { extractHighlights, MAX_HIGHLIGHT_CHARS, toPlainText } from '../src/parser';
 
 const texts = (md: string) => extractHighlights(md).map((h) => h.text);
 
@@ -103,5 +103,23 @@ describe('fixture note', () => {
 			'after the price',
 			'bold and a link',
 		]);
+	});
+});
+
+describe('huge highlights', () => {
+	// Each of these once took seconds to tens of seconds to strip.
+	it.each(['[[a', '[a](', '_a ', '**a '])('stays fast with repeated %j', (unit) => {
+		const md = '# Note\n\nText ==' + unit.repeat(80_000) + '== end\n';
+		const start = performance.now();
+		const hs = extractHighlights(md);
+		expect(performance.now() - start).toBeLessThan(500);
+		expect(hs).toHaveLength(1);
+		expect(hs[0]!.text.endsWith('…')).toBe(true);
+		expect(hs[0]!.to).toBe(md.indexOf('== end') + 2);
+	});
+
+	it('keeps a highlight at the cap whole', () => {
+		const words = 'x'.repeat(MAX_HIGHLIGHT_CHARS);
+		expect(texts(`==${words}==`)).toEqual([words]);
 	});
 });
